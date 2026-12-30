@@ -39,13 +39,41 @@
             <h2 class="text-lg font-semibold text-slate-100 mb-4">Painel de Ingestão de Dados (Local)</h2>
             <form id="auditForm" class="flex flex-col md:flex-row gap-4 items-start md:items-center">
                 <div class="flex-1 w-full relative">
-                    <input type="file" id="fileInput" accept=".txt,.csv" class="w-full text-sm text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-500/10 file:text-blue-400 hover:file:bg-blue-500/20 transition-all cursor-pointer bg-slate-900/50 border border-slate-700 rounded-lg focus:outline-none focus:border-emerald-500/50" required>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.txt" class="w-full text-sm text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-500/10 file:text-blue-400 hover:file:bg-blue-500/20 transition-all cursor-pointer bg-slate-900/50 border border-slate-700 rounded-lg focus:outline-none focus:border-emerald-500/50" required>
                 </div>
                 <button type="submit" id="submitBtn" class="w-full md:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-medium transition-all shadow-lg shadow-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
                     🚀 Executar Auditoria
                 </button>
             </form>
+            <div class="mt-3 flex flex-wrap gap-2">
+                <button type="button" id="downloadTemplateBtn" class="px-3 py-1.5 bg-slate-900/60 hover:bg-slate-700/60 text-slate-300 border border-slate-700 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5">
+                    📥 Baixar modelo (.xlsx)
+                </button>
+                <button type="button" id="loadSampleBtn" class="px-3 py-1.5 bg-slate-900/60 hover:bg-slate-700/60 text-emerald-300 border border-emerald-500/30 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5">
+                    ✨ Testar com exemplo
+                </button>
+            </div>
             <p id="statusMsg" class="mt-3 text-sm hidden"></p>
+            <details class="mt-4 group rounded-lg border border-slate-700/60 bg-slate-900/40">
+                <summary class="cursor-pointer select-none px-4 py-2.5 text-sm font-medium text-slate-300 hover:text-slate-100 list-none flex items-center justify-between">
+                    <span>ℹ️ Como usar, formatos aceitos e limitações</span>
+                    <span class="text-slate-500 text-xs transition-transform group-open:rotate-180">▼</span>
+                </summary>
+                <div class="px-4 pb-4 pt-1 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs leading-relaxed">
+                    <div class="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
+                        <p class="font-semibold text-emerald-300 mb-1">✅ O que funciona</p>
+                        <p class="text-slate-300">Arquivos <code>.xlsx</code>, <code>.xls</code>, <code>.csv</code> e <code>.txt</code> (separados por <code>;</code>, <code>,</code> ou <code>|</code>). Valores em reais (<code>1.500,50</code>) ou dólar (<code>1,500.50</code>) e datas com ou sem horário.</p>
+                    </div>
+                    <div class="rounded-lg border border-yellow-500/20 bg-yellow-500/5 p-3">
+                        <p class="font-semibold text-yellow-300 mb-1">⚠️ O que não é suportado</p>
+                        <p class="text-slate-300">Fotos/imagens de nota fiscal (exige OCR), PDFs, arquivos JSON ou linhas separadas apenas por espaço simples.</p>
+                    </div>
+                    <div class="rounded-lg border border-blue-500/20 bg-blue-500/5 p-3">
+                        <p class="font-semibold text-blue-300 mb-1">🔒 Privacidade</p>
+                        <p class="text-slate-300">Processamento 100% local no navegador; nenhum dado sai do computador.</p>
+                    </div>
+                </div>
+            </details>
         </div>
 
         <!-- Seção de KPIs (Oculta por padrão) -->

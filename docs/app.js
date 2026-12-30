@@ -538,6 +538,20 @@ function renderCharts(data) {
     });
 }
 
+const SAMPLE_RECORDS = Object.freeze([
+    { id: 'EX-1001', date: '2026-10-01', description: 'Assinatura Software Mensal', amount: 450.00, line_number: 1 },
+    { id: 'EX-1002', date: '2026-10-02', description: 'Compra Servidor Dedicado', amount: 4850.00, line_number: 2 },
+    { id: 'EX-1003', date: '2026-10-03', description: 'Estorno de Cobrança Indevida', amount: -250.00, line_number: 3 },
+    { id: 'EX-1001', date: '2026-10-03', description: 'Lançamento com ID Duplicado', amount: 450.00, line_number: 4 },
+    { id: 'EX-1004', date: '2026-02-30', description: 'Fatura com Data Inválida', amount: 120.00, line_number: 5 }
+]);
+
+const TEMPLATE_ROWS = Object.freeze([
+    { ID: 'TX-0001', DATA: '2026-10-01', DESCRICAO: 'Licença de Software', VALOR: 1500.50 },
+    { ID: 'TX-0002', DATA: '2026-10-02', DESCRICAO: 'Consultoria Técnica', VALOR: 3200.00 },
+    { ID: 'TX-0003', DATA: '2026-10-03', DESCRICAO: 'Material de Escritório', VALOR: 185.75 }
+]);
+
 if (typeof document !== 'undefined') {
     const auditForm = document.getElementById('auditForm');
     if (auditForm) {
@@ -554,9 +568,25 @@ if (typeof document !== 'undefined') {
             submitBtn.disabled = true;
 
             try {
-                // Leitura local com fallback UTF-8 -> ISO-8859-1
+                // Leitura local: suporte a planilhas Excel (.xlsx/.xls) via SheetJS e texto (.csv/.txt) com fallback UTF-8 -> ISO-8859-1
                 const buffer = await file.arrayBuffer();
-                const text = SnifferParser.decodeFileBuffer(buffer);
+                const lowerName = file.name.toLowerCase();
+                let text;
+
+                if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+                    if (typeof XLSX === 'undefined') {
+                        throw new Error('Biblioteca SheetJS não carregada. Verifique sua conexão e recarregue a página.');
+                    }
+                    const workbook = XLSX.read(buffer, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    if (!firstSheetName) {
+                        throw new Error('A planilha selecionada não possui abas.');
+                    }
+                    const sheet = workbook.Sheets[firstSheetName];
+                    text = XLSX.utils.sheet_to_csv(sheet, { FS: ';' });
+                } else {
+                    text = SnifferParser.decodeFileBuffer(buffer);
+                }
 
                 const parsedData = SnifferParser.parse(text);
                 if (parsedData.length === 0) {
@@ -565,7 +595,7 @@ if (typeof document !== 'undefined') {
                     setStatus(
                         statusMsg,
                         'warning',
-                        `Nenhum registro válido encontrado em ${file.name}. Verifique se o arquivo usa delimitador suportado (,, ;, | ou tab) e valores monetários válidos (arquivos posicionais ou JSON não são suportados no cliente web).`
+                        `Nenhum registro válido encontrado em ${file.name}. Verifique se o arquivo usa formato suportado (.xlsx, .xls, .csv ou .txt com delimitador ,, ;, | ou tab) e valores monetários válidos.`
                     );
                     return;
                 }
@@ -586,6 +616,48 @@ if (typeof document !== 'undefined') {
             } finally {
                 submitBtn.disabled = false;
             }
+        });
+    }
+
+    const downloadTemplateBtn = document.getElementById('downloadTemplateBtn');
+    if (downloadTemplateBtn) {
+        downloadTemplateBtn.addEventListener('click', () => {
+            const statusMsg = document.getElementById('statusMsg');
+            try {
+                if (typeof XLSX === 'undefined') {
+                    throw new Error('Biblioteca SheetJS não carregada. Verifique sua conexão e recarregue a página.');
+                }
+                const sheet = XLSX.utils.json_to_sheet(TEMPLATE_ROWS.map((row) => ({ ...row })));
+                const workbook = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(workbook, sheet, 'Modelo_Auditoria');
+                XLSX.writeFile(workbook, 'modelo_auditoria.xlsx');
+                if (statusMsg) {
+                    setStatus(statusMsg, 'success', 'Modelo "modelo_auditoria.xlsx" gerado localmente com sucesso.');
+                }
+            } catch (error) {
+                if (statusMsg) {
+                    setStatus(statusMsg, 'error', `Não foi possível gerar o modelo: ${error.message}`);
+                }
+            }
+        });
+    }
+
+    const loadSampleBtn = document.getElementById('loadSampleBtn');
+    if (loadSampleBtn) {
+        loadSampleBtn.addEventListener('click', () => {
+            const statusMsg = document.getElementById('statusMsg');
+            const sampleCopy = SAMPLE_RECORDS.map((record) => ({ ...record }));
+            const auditor = new Auditor(3000.0);
+            latestAuditedData = auditor.audit(sampleCopy);
+
+            if (statusMsg) {
+                setStatus(
+                    statusMsg,
+                    'success',
+                    `Lote de exemplo carregado e auditado localmente: ${latestAuditedData.length} registros simulados (normal, valor alto, negativo, ID duplicado e data inválida).`
+                );
+            }
+            renderDashboard(latestAuditedData);
         });
     }
 
@@ -632,5 +704,13 @@ if (typeof document !== 'undefined') {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { SnifferParser, Auditor, AnomalyType, formatAnomalies, sanitizeExcelCell };
+    module.exports = {
+        SnifferParser,
+        Auditor,
+        AnomalyType,
+        formatAnomalies,
+        sanitizeExcelCell,
+        SAMPLE_RECORDS,
+        TEMPLATE_ROWS
+    };
 }
