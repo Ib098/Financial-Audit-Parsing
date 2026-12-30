@@ -41,14 +41,20 @@ Acesse a aplicação em produção contínua via GitHub Pages (processamento 100
 
 ---
 
-### ⚙️ Regras de Auditoria
+### ⚙️ Regras de Auditoria (Matriz Canônica — `src/auditor.py`)
 
-| Severidade | Regra Aplicada |
-| :--- | :--- |
-| **CRITICAL** | Lançamentos com valor absoluto acima do teto estipulado (> R$ 3.000,00). |
-| **WARNING** | Valores negativos não justificados (estornos/débitos anômalos). |
-| **WARNING** | Duplicidade de identificadores de transação no mesmo lote. |
-| **INFO** | Transações regulares em conformidade. |
+Threshold padrão de alto valor: **`high_value_threshold = 3000.0`** (operador `abs(amount) >= 3000.0`).
+
+| Código da Anomalia | Severidade | Regra Aplicada |
+| :--- | :--- | :--- |
+| `DUPLICATE_TRANSACTION_ID` | **CRITICAL** | Duplicidade exata de identificador de transação no mesmo lote (2ª+ ocorrência). |
+| `SUSPICIOUS_NEGATIVE_VALUE` | **CRITICAL** | Valores negativos não justificados (`amount < 0`). |
+| `INVALID_DATE_FORMAT` | **CRITICAL** | Data ausente ou em formato inválido (aceita `YYYY-MM-DD`, `YYYY-MM-DD HH:MM:SS` e ISO-8601). |
+| `SUSPICIOUS_DUPLICATE_PAYLOAD` | **WARNING** | Mesma combinação `(data, descrição normalizada, valor)` em IDs distintos. |
+| `ZERO_VALUE_TRANSACTION` | **WARNING** | Lançamento com valor zerado (`amount == 0`). |
+| `FUTURE_DATE_TRANSACTION` | **WARNING** | Data posterior à data de referência da auditoria. |
+| `HIGH_VALUE_EXCEEDED` | **WARNING** | Lançamento com valor absoluto acima ou igual ao teto (`abs(amount) >= 3000.0`). |
+| *(sem anomalias)* | **INFO** | Transação regular em conformidade (`anomalies: []`). |
 
 ---
 
@@ -58,10 +64,9 @@ Caso deseje rodar a API FastAPI e o Dashboard Streamlit localmente:
 
 ```bash
 # Clonar e iniciar os serviços
-git clone [https://github.com/Ib098/Financial-Audit-Parsing-Engine-Python-Pandas-OpenPyXL-Pytest-.git](https://github.com/Ib098/Financial-Audit-Parsing-Engine-Python-Pandas-OpenPyXL-Pytest-.git)
+git clone https://github.com/Ib098/Financial-Audit-Parsing-Engine-Python-Pandas-OpenPyXL-Pytest-.git
 cd Financial-Audit-Parsing-Engine-Python-Pandas-OpenPyXL-Pytest-
 docker compose up --build
-
 ```
 
 * **Swagger/OpenAPI:** `http://localhost:8000/docs`
@@ -74,8 +79,8 @@ docker compose up --build
 Validação das regras de negócio e cálculo contábil:
 
 ```bash
+pip install -r requirements-dev.txt
 pytest -v
-
 ```
 
 ---
@@ -83,7 +88,3 @@ pytest -v
 ### 🛠️ Tecnologias
 
 `Python` `FastAPI` `Docker Compose` `Pytest` `JavaScript` `SheetJS` `Tailwind CSS`
-
-```
-
-```

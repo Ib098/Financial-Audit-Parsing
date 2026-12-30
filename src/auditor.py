@@ -1,13 +1,13 @@
 import logging
-from datetime import datetime
-from typing import List, Dict, Any, Set, Tuple
+from datetime import date, datetime
+from typing import Any, Dict, List, Optional, Set, Tuple
 
-# Configuração de logging integrada
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
 
 
 class AnomalyType:
     """Constantes para categorização de anomalias operacionais e financeiras."""
+
     DUPLICATE_ID = "DUPLICATE_TRANSACTION_ID"
     DUPLICATE_PAYLOAD = "SUSPICIOUS_DUPLICATE_PAYLOAD"
     NEGATIVE_VALUE = "SUSPICIOUS_NEGATIVE_VALUE"
@@ -23,35 +23,69 @@ class FinancialAuditor:
     detecção de duplicidades, inconformidades temporais e classificação de risco.
     """
 
-    def __init__(self, high_value_threshold: float = 10000.0):
+    def __init__(
+        self,
+        high_value_threshold: float = 3000.0,
+        reference_date: Optional[date] = None,
+    ):
         self.high_value_threshold = high_value_threshold
+        self.reference_date = reference_date
 
-    def _validate_date_string(self, date_str: str) -> List[str]:
-        """Aplica regras de validação lógica no formato e intervalo de datas (AAAA-MM-DD)."""
-        anomalies = []
-        try:
-            parsed_date = datetime.strptime(date_str, "%Y-%m-%d")
-            if parsed_date > datetime.now():
-                anomalies.append(AnomalyType.FUTURE_DATE)
-        except ValueError:
-            anomalies.append(AnomalyType.INVALID_DATE)
+    def _validate_date_string(
+        self,
+        date_str: str,
+        reference_date: Optional[date] = None,
+    ) -> List[str]:
+        """Valida formato de data (YYYY-MM-DD, timestamp ou ISO-8601) e datas futuras."""
+        anomalies: List[str] = []
+        cleaned = str(date_str).strip()
+        if not cleaned:
+            return [AnomalyType.INVALID_DATE]
+
+        parsed_dt: Optional[datetime] = None
+        for fmt in ("%Y-%m-%d", "%Y-%m-%d %H:%M:%S"):
+            try:
+                parsed_dt = datetime.strptime(cleaned, fmt)
+                break
+            except ValueError:
+                continue
+
+        if parsed_dt is None:
+            try:
+                iso_candidate = cleaned[:-1] + "+00:00" if cleaned.endswith("Z") else cleaned
+                parsed_dt = datetime.fromisoformat(iso_candidate)
+            except ValueError:
+                anomalies.append(AnomalyType.INVALID_DATE)
+                return anomalies
+
+        ref_date = reference_date or self.reference_date or date.today()
+        if parsed_dt.date() > ref_date:
+            anomalies.append(AnomalyType.FUTURE_DATE)
+
         return anomalies
 
-    def audit(self, records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def audit(
+        self,
+        records: List[Dict[str, Any]],
+        reference_date: Optional[date] = None,
+    ) -> List[Dict[str, Any]]:
         """
-        Submete cada registro higienizado à esteira de regras de negócio.
-        
-        Enriquece a estrutura com metadados de auditoria: status, contagem de falhas,
-        descrição detalhada e nível de severidade (INFO, WARNING, CRITICAL).
+        Submete cada registro higienizado às 7 regras canônicas de auditoria.
+        Retorna `anomalies` como `list[str]` (lista vazia quando sem anomalias).
         """
         seen_ids: Set[str] = set()
         seen_payloads: Set[Tuple[str, str, float]] = set()
         audited_records: List[Dict[str, Any]] = []
-        flagged_count: int = 0
+        flagged_count = 0
+        critical_rules = {
+            AnomalyType.DUPLICATE_ID,
+            AnomalyType.NEGATIVE_VALUE,
+            AnomalyType.INVALID_DATE,
+        }
 
         for record in records:
             anomalies: List[str] = []
-            
+
             rec_id = str(record.get("id", ""))
             date_str = str(record.get("date", ""))
             description = str(record.get("description", ""))
@@ -81,15 +115,12 @@ class FinancialAuditor:
                 anomalies.append(AnomalyType.HIGH_VALUE_THRESHOLD)
 
             # Regra 5: Validação da Sintaxe e Consistência Temporal
-            anomalies.extend(self._validate_date_string(date_str))
+            anomalies.extend(self._validate_date_string(date_str, reference_date=reference_date))
 
-            # Processamento de Severidade e Estado
             is_flagged = len(anomalies) > 0
             if is_flagged:
                 flagged_count += 1
 
-            # Nível de risco baseado na natureza da anomalia
-            critical_rules = {AnomalyType.DUPLICATE_ID, AnomalyType.NEGATIVE_VALUE, AnomalyType.INVALID_DATE}
             if any(rule in critical_rules for rule in anomalies):
                 severity = "CRITICAL"
             elif is_flagged:
@@ -97,19 +128,20 @@ class FinancialAuditor:
             else:
                 severity = "INFO"
 
-            # Retorna uma cópia imutável enriquecida com os dados da auditoria
             enriched_record = record.copy()
             enriched_record.update({
                 "is_flagged": is_flagged,
                 "anomalies_count": len(anomalies),
-                "anomalies": ", ".join(anomalies) if anomalies else "OK",
-                "severity": severity
+                "anomalies": anomalies,
+                "severity": severity,
             })
 
             audited_records.append(enriched_record)
 
-        logging.info(
-            f"Auditoria concluída. Registros analisados: {len(records)} | "
-            f"Flagged (Com anomalia): {flagged_count} | OK: {len(records) - flagged_count}"
+        logger.info(
+            "Auditoria concluída. Registros analisados: %d | Flagged: %d | OK: %d",
+            len(records),
+            flagged_count,
+            len(records) - flagged_count,
         )
         return audited_records
